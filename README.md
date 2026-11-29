@@ -1,9 +1,16 @@
 # dsh-plugins —— @gavinc-cn 的 DSH 插件集
 
-[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）的自研插件：**23 个组件包** +
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）的自研插件：**24 个组件包** +
 **2 个 bundle** + **1 个聚合元包**。本仓库是这些插件源码的真源，npm 上的包由这里的
 `packages/<分组>/<包>/` 逐个发布。
 
+> **版本说明（2026-11-28，第 15 轮）**：新增组件包 `dsh-session-skill-usage@0.1.0` —— 会话头部多出
+> 一个「技能」标签页，按加载次序列出**本会话每一次** skill 加载（轮次 / 时间 / 名称 / 来源 / 状态）；
+> 打开时用 `session.loadOlder()` 补全会话历史，数据只来自会话事件，不新增宿主投影、不改官方组件。
+> `dsh-git-guard@0.1.2` 修复「引号不闭合的命令被无条件拦截」：先按文本粗判，避免误伤带英文撇号的
+> bash 注释 / `echo` / heredoc。`dsh-plugins-ui@0.2.0` 接入第 12 行（12 个组件、两 bundle 合计 20 行）；
+> 聚合元包 `dsh-plugins@0.2.9` 把 UI 依赖抬到 `^0.2.0`。本文顶部的包数已同步更新。
+>
 > **版本说明（2026-11-25，第 14 轮）**：`dsh-patch-ask-expand@0.1.3` 按 DSH 0.2.2-rc.5 的压缩形态重写
 > 补丁锚点，恢复“提问行默认展开”；`dsh-turn-labels@0.7.0` 的回答行改以会话事件为主口径，提问行折叠时
 > 也能显示回答；`dsh-plugins-ui@0.1.9` 把这两个组件的依赖下限分别抬到 `^0.1.3` / `^0.7.0`。
@@ -23,8 +30,8 @@
 
 | 想要什么 | 装哪个 | 装完得到 |
 |---|---|---|
-| 全都要 | `@gavinc-cn/dsh-plugins` | 22 个包：19 个组件 + 2 个 bundle + 元包自身（靠 `dependencies` 传递） |
-| 只要 UI 那 11 个 | `@gavinc-cn/dsh-plugins-ui` | 12 个包：11 个面向 Web GUI 的组件 + bundle |
+| 全都要 | `@gavinc-cn/dsh-plugins` | 23 个包：20 个组件 + 2 个 bundle + 元包自身（靠 `dependencies` 传递） |
+| 只要 UI 那 12 个 | `@gavinc-cn/dsh-plugins-ui` | 13 个包：12 个面向 Web GUI 的组件 + bundle |
 | 只要运行时那 8 个 | `@gavinc-cn/dsh-plugins-runtime` | 9 个包：8 个宿主侧组件 + bundle |
 
 > **版本说明（2026-11-24，第 13 轮）**：首发 `dsh-deepseek-account@0.1.1`，状态栏显示
@@ -124,7 +131,7 @@ npm i @gavinc-cn/dsh-plugins          # 或者 pnpm add
 
 ## 包里有什么
 
-### `@gavinc-cn/dsh-plugins-ui`（11 个，面向 Web GUI）
+### `@gavinc-cn/dsh-plugins-ui`（12 个，面向 Web GUI）
 
 | 组件 | 说明 |
 |---|---|
@@ -139,6 +146,7 @@ npm i @gavinc-cn/dsh-plugins          # 或者 pnpm add
 | `dsh-patch-ask-expand` | 让 `ask_user_question` 那一行默认展开。**宿主侧实现**：启动时对官方 client bundle 打幂等文本补丁（保留 `.orig` 备份，锚点对不上就跳过） |
 | `dsh-patch-unsent-session` | 让侧栏继续显示写过草稿但还没发送的 blank 会话，行标题取草稿首个非空行（超 48 字符截断）。宿主侧幂等文本补丁（目标 `dsh-client-ui-workspace` 的 `client.js`），只读侧栏已有的数据 |
 | `dsh-patch-draft-attachment` | 让 composer 草稿里的截图/图片/文件在切换会话、刷新页面后还在：宿主侧幂等文本补丁（目标 `dsh-client-ui-conversation`），附件字节额外持久化到 localStorage 索引 + IndexedDB 并在会话重建时还原 |
+| `dsh-session-skill-usage` | 会话头部新增「技能」标签页：按加载次序列出本会话每一次 skill 加载（轮次 / 时间 / 名称 / 来源 / 状态）；覆盖标准模式 `tool/call`、PTC 子调用与用户 `/name` 三类来源，打开时补全会话历史 |
 
 > 归属判据自 2026-10-15 起是**「面向谁」**：三个 `dsh-patch-*` 的实现都跑在宿主侧，但效果是
 > 纯 GUI 观感 ⇒ 归 UI bundle，免得只想装 UI 包的人发现不了它们。
@@ -191,12 +199,12 @@ npm i @gavinc-cn/dsh-plugins          # 或者 pnpm add
 
 ```
 packages/
-  ui/          12 个面向 Web GUI 的组件包（8 个声明 dsh.client.platform: "web"，其中 dsh-feishu、
+  ui/          13 个面向 Web GUI 的组件包（9 个声明 dsh.client.platform: "web"，其中 dsh-feishu、
               dsh-session-live-metrics 与 dsh-deepseek-account 为 Host + client 同包；3 个 dsh-patch-* 宿主侧实现；
               kanban-board 不随 bundle 下发）
   runtime/     11 个宿主（node）侧组件包（sandbox-path-allowlist、dsh-readonly-guard 与
                dsh-autocommit 不随本 bundle 下发）
-  bundles/     dsh-plugins-ui（UI 11 行）/ dsh-plugins-runtime（运行时 8 行）/ dsh-plugins（聚合元包）
+  bundles/     dsh-plugins-ui（UI 12 行）/ dsh-plugins-runtime（运行时 8 行）/ dsh-plugins（聚合元包）
 scripts/
   deploy-to-dsh.sh     把仓库铺到 dsh 实际加载的「共享活副本」~/.dsh/profiles/node_modules/@gavinc-cn/
   check-bundles.mjs    结构校验：行 id 全局唯一、行 ∈ optionalDependencies、目录名 = 包名短名
@@ -228,7 +236,7 @@ bash scripts/deploy-to-dsh.sh                # 铺到共享活副本（patch 层
 
 ## 发布
 
-顺序有硬依赖：**23 个组件包先发 → 两个 bundle → 聚合元包**（先发后面的会让别人 `pnpm add` 时解析失败；
+顺序有硬依赖：**24 个组件包先发 → 两个 bundle → 聚合元包**（先发后面的会让别人 `pnpm add` 时解析失败；
 其中 `dsh-sandbox-whitelist` 必须先于 `dsh-fs-whitelist`（后者依赖前者的 `./roots` subpath），
 `dsh-path-rules` 必须先于 `dsh-write-guard`（依赖它的 subpath exports）与运行时 bundle；
 两个 provider 是运行时 bundle 第 7/8 行的依赖，也须在 bundle 之前发）。
