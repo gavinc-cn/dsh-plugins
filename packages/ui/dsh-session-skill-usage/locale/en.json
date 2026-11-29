@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session skill usage",
+    "description": "Adds a Skills tab to the session header that lists every skill load in this session in order (turn, time, name, source, status). Data comes only from session events; no official component is patched."
+  }
+}
