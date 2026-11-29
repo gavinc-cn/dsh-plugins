@@ -105,3 +105,11 @@
 - insert:
     - id: dsh-patch-draft-attachment
       name: "@gavinc-cn/dsh-patch-draft-attachment"
+
+# 会话 skill 用量（2026-11-28）：会话头部「统计」之后新增「技能」标签页，按加载次序列出
+# 本会话每一次 skill 加载（轮次 / 时间 / 名称 / 来源 / 状态）。纯浏览器组件，数据只来自
+# 会话事件（tool/call、tool/ptc-dispatch-start、user/message 的 skill-invocation）。
+- insert:
+    - id: dsh-session-skill-usage
+      name: "@gavinc-cn/dsh-session-skill-usage"
+

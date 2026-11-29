@@ -19,7 +19,7 @@
 
 | 组件 | 形态 |
 |---|---|
-| `dsh-dim-text` / `dsh-session-unread-persist` / `dsh-turn-labels` / `dsh-sidebar-width-persist` / `dsh-prompt-recall` | 纯浏览器组件：`exports["./client"]` 指向 `lib/client.bundle.js`，node 半边是空 `apply()` |
+| `dsh-dim-text` / `dsh-session-unread-persist` / `dsh-turn-labels` / `dsh-sidebar-width-persist` / `dsh-prompt-recall` / `dsh-session-skill-usage`（2026-11-28 新增） | 纯浏览器组件：`exports["./client"]` 指向 `lib/client.bundle.js`，node 半边是空 `apply()` |
 | `dsh-feishu` | **Host + client 同包**（2026-10-29 新增）：宿主半边负责飞书扫码/绑定/收发出站/提问审批，浏览器半边提供侧栏面板；因「面向 GUI」归本包 |
 | `dsh-session-live-metrics` | **Host projection + client 胶囊**（2026-10-30 新增）：宿主累计逐请求 DeepSeek token 费用和最近 5 分钟 decode 样本，浏览器在状态栏显示近 1 分钟速度与 session 费用估算 |
 | `dsh-deepseek-account` | **Host routes + client 胶囊**（2026-11-23 新增）：宿主查询官方余额并增量聚合全部会话的北京时间当日 token 费用，浏览器只读脱敏状态 |
@@ -30,17 +30,18 @@
 修订缘由：按旧判据它属运行时包，但「只想装 UI 包」的人就永远发现不了它。判据因此从
 「代码跑在哪」改成「面向谁」。其余宿主侧组件（记忆/守卫/沙箱等）仍在
 [@gavinc-cn/dsh-plugins-runtime](../dsh-plugins-runtime/README.md)。
-两个包的行合起来 = **19 个组件** = 本包 11 + 运行时 bundle 8。`kanban-board`、
+两个包的行合起来 = **20 个组件** = 本包 12 + 运行时 bundle 8。`kanban-board`、
 `sandbox-path-allowlist`、`dsh-readonly-guard` 与 2026-11-01 迁入 `@gavinc-cn/touchstone-dsh`
 的 `dsh-autocommit` 不随本包下发；本包第 5 行是
 2026-10-30 新增的 `dsh-session-live-metrics`，第 6 行是 2026-11-23 的 `dsh-deepseek-account`，
-第 7/8 行是 `dsh-prompt-recall` / `dsh-feishu`；末三行（9–11）是三个 `dsh-patch-*` 宿主侧补丁，最后两个
-`dsh-patch-unsent-session` / `dsh-patch-draft-attachment` 于 2026-11-18 追加。
+第 7/8 行是 `dsh-prompt-recall` / `dsh-feishu`；第 9–11 行是三个 `dsh-patch-*` 宿主侧补丁，最后两个
+`dsh-patch-unsent-session` / `dsh-patch-draft-attachment` 于 2026-11-18 追加；第 12 行是
+2026-11-28 追加的 `dsh-session-skill-usage`（会话头部「技能」标签页）。
 
 ## 安装
 
 ```bash
-# 装进某个 profile（pnpm 会把 optionalDependencies 里的 11 个组件包一并装上；
+# 装进某个 profile（pnpm 会把 optionalDependencies 里的 12 个组件包一并装上；
 # 镜像缺个别包时只跳过那一个，见下一节）
 dsh plugin --profile web add @gavinc-cn/dsh-plugins-ui
 ```
@@ -54,7 +55,7 @@ dsh plugin --profile web add @gavinc-cn/dsh-plugins-ui
 
 ### 组件依赖是可选的（2026-11-19 起，缺包不阻塞整包）
 
-11 个组件包写在 `optionalDependencies` 里：镜像缺某个组件时，pnpm 只跳过那一个，其余组件和
+12 个组件包写在 `optionalDependencies` 里：镜像缺某个组件时，pnpm 只跳过那一个，其余组件和
 bundle 本体照常安装（pnpm 12.4.1 实测）。bundle 仍会进入 `dsh.profile.bundles`；缺失组件的行仍留在
 组合树里，宿主启动时只打一条 warning（非 required 行不阻断启动）：
 
@@ -63,12 +64,12 @@ dsh: warning: 1 entry did not activate
 dsh-dim-text (@gavinc-cn/dsh-dim-text): failed to import: ... ERR_MODULE_NOT_FOUND
 ```
 
-面板里该行显示为 failed，其他行不受影响。**装成功 ≠ 11 个组件都在**：缺失的包补装后重启宿主
+面板里该行显示为 failed，其他行不受影响。**装成功 ≠ 12 个组件都在**：缺失的包补装后重启宿主
 （重跑 `dsh plugin --profile <p> install`，或镜像恢复后重装本包）即可恢复。若手里已有缺失包的
-tgz，也可以在 profile 的 `pnpm-workspace.yaml` 用 `file:` overrides 补上，保留完整 11 个组件；
+tgz，也可以在 profile 的 `pnpm-workspace.yaml` 用 `file:` overrides 补上，保留完整 12 个组件；
 镜像恢复本身仍按发布 spec 逐包核对。
 
-## 组件（11 个）
+## 组件（12 个）
 
 | 行 id | 包 | 做什么 |
 |---|---|---|
@@ -83,6 +84,7 @@ tgz，也可以在 profile 的 `pnpm-workspace.yaml` 用 `file:` overrides 补�
 | `dsh-patch-ask-expand` | `@gavinc-cn/dsh-patch-ask-expand` | 「提问 / 回答」那一行默认展开。宿主侧实现：启动时写官方 `@deepseek-ai/dsh-client-ui-tool` 的 `lib/client.js`（保留 `.orig` 备份；锚点对不上就跳过，只记日志） |
 | `dsh-patch-unsent-session` | `@gavinc-cn/dsh-patch-unsent-session` | 写过草稿但未发送的 blank 会话继续留在侧栏，行标题取草稿首个非空行。宿主侧实现：写官方 `@deepseek-ai/dsh-client-ui-workspace` 的 `lib/client.js` |
 | `dsh-patch-draft-attachment` | `@gavinc-cn/dsh-patch-draft-attachment` | composer 草稿里的截图/图片/文件跨会话与刷新保留。宿主侧实现：写官方 `@deepseek-ai/dsh-client-ui-conversation` 的 `lib/client.js`，附件字节额外落 localStorage 索引 + IndexedDB |
+| `dsh-session-skill-usage` | `@gavinc-cn/dsh-session-skill-usage` | 会话头部新增「技能」标签页：按加载次序列出本会话每一次 skill 加载（轮次 / 时间 / 名称 / 来源 / 状态）。数据只来自会话事件（含 `session.loadOlder()` 补历史），不改官方组件 |
 
 行 id 的约定是**包名去掉 scope**（`@gavinc-cn/dsh-turn-labels` → `dsh-turn-labels`）：profile 覆盖行
 按它命中，面板开关按它写回。要改组件集合，改本包的 `cordis.patch.yml` 即可（**改完 patch 层当场热重载**）。
@@ -126,8 +128,8 @@ patch 里 insert 的行）；② 同一个行 id 在整棵组合树里只能出�
 - 组件依赖是 `optionalDependencies`（2026-11-19 起）：缺包时 pnpm 通常**不打印明确的警告**，
   只能从启动 warning 或面板 failed 行发现；若某组件行一直 failed，先查它的包是否真的装上。
 - 卡片描述里的组件数是写死的文案（`locale/*.json`），加组件/减组件时要一起改（`kanban-board`
-  移出、`dsh-patch-ask-expand` 移入、2026-11-18 追加两个 `dsh-patch-*` 时都已同步；当前是
-  **11 个 = 8 个带 `dsh.client` + 3 个 `dsh-patch-*`**）。
+  移出、`dsh-patch-ask-expand` 移入、2026-11-18 追加两个 `dsh-patch-*`、2026-11-28 追加
+  `dsh-session-skill-usage` 时都已同步；当前是 **12 个 = 9 个带 `dsh.client` + 3 个 `dsh-patch-*`**）。
 - 本包因此**不是纯浏览器组件集合**：`dsh-feishu` 的宿主半边会在 DSH 进程内连接飞书并持有
   WS/定时器；`dsh-session-live-metrics` 在宿主注册 projection；`dsh-deepseek-account` 持有余额查询与跨会话用量索引；三个 `dsh-patch-*`
   会在宿主启动时写官方 npm 包的安装目录
