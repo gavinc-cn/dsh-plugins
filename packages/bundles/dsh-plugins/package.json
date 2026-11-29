@@ -1,6 +1,6 @@
 {
   "name": "@gavinc-cn/dsh-plugins",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "DSH 自研插件的聚合元包：自身不是 bundle（不含任何配置行），只把 @gavinc-cn/dsh-plugins-ui 与 @gavinc-cn/dsh-plugins-runtime 一起装上。",
   "license": "MIT",
   "repository": {
@@ -23,7 +23,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@gavinc-cn/dsh-plugins-ui": "^0.1.0",
+    "@gavinc-cn/dsh-plugins-ui": "^0.2.0",
     "@gavinc-cn/dsh-plugins-runtime": "^0.1.0"
   }
 }
