@@ -6,7 +6,10 @@ DSH 原生的 **git 操作归属守卫**：在 bash 工具真正执行前拦下�
 拦什么（返回 `{kind:'deny', reason}`，reason 会作为错误文本回给模型，文本与 Python 版逐字一致）：
 
 - `git commit` 的 message 首行不是 `--<6位会话短id>-- ` / `--AGENT-- `；或提取不到 message
-  （未写 `-m`、`-F` 文件读不到、引号无法解析等严格模式口径；唯一豁免是 `--amend --no-edit`）；
+  （未写 `-m`、`-F` 文件读不到等严格模式口径；唯一豁免是 `--amend --no-edit`）；
+- 引号不闭合（`shlex.split` 解析失败）：**先按文本粗判**——文本里既没有 git 调用、也没有受控子命令名
+  就放行（典型：bash 注释 / `echo` / heredoc 里一个英文撇号）；文本里 git 与 `commit`/`reset`/`tag`
+  等同时出现才保守拒绝（2026-11-28 之前是无条件拒绝，误伤所有带撇号命令）；
 - `git reset` 只放开 `--soft <ref>` 的 squash，且 `<ref>..HEAD` 全是 agent 前缀提交、暂存区干净、
   范围内无已推送提交；其余模式 / 带路径 / 非祖先 ref / `-C` 跨目录一律拦；
 - `git commit --amend`：HEAD 必须是未被远程跟踪分支包含的 agent 前缀提交；
@@ -92,7 +95,7 @@ node --test test/plugin.test.mjs      # 单测（Node v24 下不能写 `node --t
 node test/differential.mjs            # 与 Python 版的差分对比（需要 python3 + 源 hook 在位）
 ```
 
-- 单测：20 个用例（非 bash 放行 / 工具名大小写不敏感 / 快路径不 spawn git〔用假 git 探针验证〕/
+- 单测：21 个用例（非 bash 放行 / 工具名大小写不敏感 / 快路径不 spawn git〔用假 git 探针验证〕/
   commit 前缀与严格模式 / heredoc 与 `-F` / reset 归属 / checkout / 多段 / 段首之外受控子命令
   fail-closed / 只读子命令与引号内参数 / branch+config+tag 只读形式 / dryRun / enabled=false /
   内部异常 fail-open / deny 原因点出前缀 / cwd 解析顺序 / 日志事件 / 参数形状健壮性）。
@@ -103,16 +106,16 @@ node test/differential.mjs            # 与 Python 版的差分对比（需要 p
   命中次数（确认分支真的被打到）；语料 = Python 单测里抽出的 231 条命令（含 33 条 f-string）
   + 合成用例，去重后 457 条。另外会打印判定分布的抽点表。要求：**不匹配数 = 0**。
 
-## 测试证据（单测 2026-10-24 复跑；差分 2026-10-08 实跑）
+## 测试证据（单测与差分 2026-11-28 复跑）
 
 ```
-$ node --test test/plugin.test.mjs               # 2026-10-24 复跑
-ℹ tests 20   ℹ pass 20   ℹ fail 0
+$ node --test test/plugin.test.mjs               # 2026-11-28 复跑（引号降级判定新增 1 例）
+ℹ tests 21   ℹ pass 21   ℹ fail 0
 
 $ node test/differential.mjs                     # exit=0，约 32s
 语料合计 457 条命令 × 10 个 cwd = 4570 次判定
 规则命中（语料打到的拦截分支）：30 条规则全部 ≥1 次（无「未覆盖规则」输出）
-Python 判定分布 ：deny 2748 / allow 1822 / error 0（拒绝原因 190 种）
+Python 判定分布 ：deny 2838 / allow 1842 / error 0（拒绝原因 195 种）
 不匹配数        ：0
 reason 文本差异 ：0
 Python 侧异常   ：0
@@ -141,6 +144,11 @@ function dsh-git-guard
    如 `bash -c 'git reset --hard'`、`eval "git reset --hard"`（实测 allow）——靠权限层 deny 规则叠加兜底。
 8. **POSIX 语义**：按 Linux/macOS 路径语义移植，不考虑 Windows 盘符/反斜杠路径。
 9. **`dryRun` 不写任何状态**：只记日志，便于安全观察误伤。
+10. **引号不闭合时的判定是「文本粗判」**（2026-11-28）：拿不到 token，只能按非命令字符切词后看
+    有没有 git 词、有没有受控子命令名。代价是**可能误拦**——例如注释里同时写了 `git` 和 `commit`
+    这两个词、又带了个撇号；收益是不再误拦「`grep` 命令的注释里有个撇号」这类与 git 无关的命令
+    （DSH 侧日志实测 157 次）。判定仍 fail-closed：涉 git 写类子命令一律拒绝，只是原因文案改成
+    指出「引号没有闭合」而不是「无法校验 commit message」。
 
 ## 测试证据（2026-10-08 差分旧基线：5 个 cwd）
 

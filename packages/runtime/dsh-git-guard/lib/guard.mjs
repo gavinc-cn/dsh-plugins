@@ -1315,6 +1315,42 @@ async function checkNoAlias(name, cwd, timeoutMs) {
   return null
 }
 
+// ── 引号不闭合时的降级判定（2026-11-28）────────────────────────────────────
+
+/**
+ * 文本里是否出现「像在调用 git」的词：`git`、`/usr/bin/git`、`$(git`、`xargs git` 都算。
+ *
+ * 只在 shlexSplit() 失败、拿不到 token 时使用：按非命令字符切词后复用 isGitToken()，
+ * 与 gitCall() 同口径（`digit` / `gitignore` 这类词不会被误判成 git）。
+ */
+function textMentionsGit(text) {
+  for (const word of String(text).split(/[^A-Za-z0-9._/\\$-]+/)) {
+    if (word && isGitToken(word)) return true
+  }
+  return false
+}
+
+/**
+ * 文本里是否出现受专属校验的子命令名（commit/reset/tag…）。
+ *
+ * 同样是拿不到 token 时的粗判：命中就把命令当「可能是 git 写操作」保守拒绝，
+ * 宁可误拦一条（提示里会说清原因与改法），也不让 `git commit` 借一个没闭合的引号溜过去。
+ */
+function textMentionsLoggedSubcmd(text) {
+  for (const word of String(text).split(/[^A-Za-z0-9_-]+/)) {
+    if (LOGGED_SUBCMDS.has(word)) return true
+  }
+  return false
+}
+
+/** 引号不闭合且文本可疑时的拒绝原因（会原样回传给模型）。 */
+function reasonUnparsableQuotes(exc) {
+  return `命令里引号没有闭合（${exc.message}），整条命令无法解析；文本中出现 git 与受控子命令名，`
+    + '无法确认它是不是写操作，因此保守拒绝。'
+    + "常见原因：bash 注释、echo 或 heredoc 正文里有一个英文撇号（don't、it's）。"
+    + '去掉那个引号，或把这条 git 命令单独写成一条再执行。'
+}
+
 // ── 顶层入口 ────────────────────────────────────────────────────────────────
 
 /**
@@ -1337,8 +1373,11 @@ export async function evaluate(command, cwd, options = {}) {
   try {
     tokens = shlexSplit(command ?? '')
   } catch (exc) {
-    return `命令引号无法解析（${exc.message}），无法校验 commit message；`
-      + '请改用规范写法：git commit -m "--XXXXXX-- <摘要>"'
+    // 2026-11-28：解析失败不再一律拦截——先按文本粗判是否真的涉及受控 git 写操作。
+    // 旧实现对**每条** bash 都先 shlex 分词，于是「注释里一个英文撇号」这类与 git 无关的命令
+    // 也被判成 "无法校验 commit message"（DSH 侧日志累计 157 次），归因与代价都不对。
+    if (!textMentionsGit(command) || !textMentionsLoggedSubcmd(command)) return null
+    return reasonUnparsableQuotes(exc)
   }
   const baseCwd = cwd || process.cwd()
   const cdTargets = [] // reset 段之前出现的 cd 目标（跨目录 reset 无法校验归属）
