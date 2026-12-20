@@ -1,7 +1,7 @@
 /**
  * 轮次文字轨插件 — 浏览器半 (DSH 客户端模块加载器的 CJS 工厂格式, 与 dsh-dim-text / kanban-board 一致)。
  *
- * 目标: 把聊天区右缘那条内置「轮次导航轨」(ui-chat 的 TurnNavigator: 固定 10px 间距的小横杠,
+ * 目标: 把聊天区左缘(slot 左沟槽)那条内置「轮次导航轨」(ui-chat 的 TurnNavigator: 固定 10px 间距的小横杠,
  * 文字只在 hover 预览卡里出现) 换成常驻文字 —— 每轮一行显示该轮用户提问, 当前轮高亮,
  * hover 出预览卡(提问 + 回答预览), 点击跳到该轮。
  *
@@ -19,10 +19,10 @@
  *     "未加载的轮先翻页再落点" 逻辑, 不复制一套滚动定位。
  *  4. 会话只有 1 轮时内置轨自己就不渲染(ui-chat 的 TurnNavigator 在 items.length < 2 时
  *     `return null`, 连 <nav> 都不在 DOM 里), 原来本插件跟着一起消失 ——
- *     现象即"只有一个用户提问时右侧列表不显示"。修法(0.4.0): 内置轨缺席时按它自己的 CSS
+ *     现象即"只有一个用户提问时左侧列表不显示"。修法(0.4.0): 内置轨缺席时按它自己的 CSS
  *     公式算出等价几何(readRailFallbackGeometry), 高亮归到唯一那一轮, 点击退回直接滚动
  *     该轮宿主, 于是单轮会话照常有这一列文字。
- *  5. 内置轨在会话区可用宽 <=900px 时被容器查询置为 display:none, 我们跟着一起隐藏。
+ *  5. 内置轨在左沟槽 slot 宽 < 48px(主视图 < 74px)时被容器查询置为 display:none, 我们跟着一起隐藏(DSH 0.3.0 起)。
  *  6. 挂载点是 shell.overlay (ui-layout 声明的 list 槽, z-index 20 的整框覆盖层,
  *     直接子元素自动可点), 不碰全局安装包, 升级 dsh 不受影响。
  *  7. 小横杠的"跳到该轮 + 展开提问行"里, 展开是靠点 dsh 自己的折叠表头完成的, 而 dsh 的
@@ -32,16 +32,11 @@
  *     `20261003_1810_DSH小横杠偶发跳出新会话根因与修复.md`（未随迁，结论已并入
  *     doc_ai/spec/ui/pure-browser-plugins.md）。
  *  8. **列宽必须跟着正文栏宽度走, 不能有下限**(0.5.0)。正文宽度由会话区两侧沟槽的拖拽条实时改
- *     (`--dsh-chat-user-width`), 拖宽后"正文栏右缘 -> 轨道右缘"只剩几十像素; 旧实现有
+ *     (`--dsh-chat-user-width`), 拖宽后"轨道左缘 -> 正文栏左缘"只剩几十像素; 旧实现有
  *     MIN_COLUMN_PX=120 的硬下限, 把列强撑到 120px 压住正文(实测重叠 45px+)。现在:
- *     列宽 = clamp(空白带, 0, 176), 无下限; 正文栏右缘在会话滚动区内取**最靠右**的
+ *     列宽 = clamp(空白带, 0, 176), 无下限; 正文栏左缘在会话滚动区内取**最靠左**的
  *     `[data-chat-flow]`(该属性也挂在更窄的组内容盒上); 并对会话滚动区 + 正文栏挂
- *     ResizeObserver, 拖动正文时不靠 400ms 轮询也能当拍跟上。同时修掉 0.4.0 等价几何里
- *     `contentRight - flowRight` 漏减 frame 的 12px(`right:12px`)导致**恒定压住正文一条**
- *     的老 bug(真机实测 overlap 12~13px, 与正文宽度无关)。
- *     根因分析源自原开发仓 plan
- *     `20261006_0925_DSH右侧列表宽度不随正文自适应根因与修复.md`（未随迁，结论已并入
- *     doc_ai/spec/ui/pure-browser-plugins.md）。
+ *     ResizeObserver, 拖动正文时不靠 400ms 轮询也能当拍跟上。
  *  9. **提问条目改为显示用户回答**(0.6.0)。原版每个 ask_user_question 只给一条 20x2px 小横杠;
  *     现在只要能读到回答, 就把该条目画成**回答文字行**(品牌蓝 accent, 与用户提问行的墨色区分),
  *     一次提问含多个问题就一行一个回答; 读不到回答(未作答/整题跳过/用户手动折叠了那一行)时
@@ -55,10 +50,15 @@
  *     不走 userQuestions 投影: 它只跟踪带 timeout 的定时 schema, 本机是阻塞式 schema,
  *     全库投影的 settled 都是空的。
  *     详见 doc_ai/plan/202610/20261015_1933_turn-labels-answers.md。
+ * 10. **左置适配(0.8.0)**: DSH 0.3.0-rc.2 起官方 TurnNavigator 在会话区左缘(start edge),
+ *     `.slot` 占左沟槽、`.frame{left:12px}`, 右缘留给 Session 面板。本插件文字列也放左沟槽:
+ *     列左缘 = 轨道左缘(单轮 fallback = 滚动区左缘 + 12px), 宽度 = 正文栏左缘 - 列左缘;
+ *     hover 预览卡朝右(正文方向)弹出, 提问小横杠左对齐; 可用性按 0.3.0 的 slot 宽度
+ *     容器查询(<48px, 主视图 <74px)判定。
  *
  * 卸载: 删 <profile>/cordis.patch.yml 里的 insert 条目(或改 disabled: true)即热卸载。
  * 调试: 控制台 window.__TURN_LABELS__ 可读投影条目、内置轨元素与几何
- *      (`.geometry()` / `.contentRight()` 用来核对列宽 = 轨道右缘 - 正文栏右缘)。
+ *      (`.geometry()` / `.contentLeft()` 用来核对列宽 = 正文栏左缘 - 轨道左缘)。
  */
 window.__ModuleLoader__.load({
 	id: "@gavinc-cn/dsh-turn-labels",
@@ -72,13 +72,13 @@ window.__ModuleLoader__.load({
 
 		/** 文字列每行高度(px): 够放 12px 字并留出行间呼吸, 比内置轨 10px 行距更适合读文字。 */
 		const ROW_PX = 22;
-		/** 文字列最大宽度(px): 实际上取"正文栏右缘 -> 内置轨右缘"这段空白带的宽度, 再夹在这个上限内。 */
+		/** 文字列最大宽度(px): 实际上取"内置轨左缘 -> 正文栏左缘"这段空白带的宽度, 再夹在这个上限内。 */
 		const COLUMN_PX = 176;
 		/* 2026-10-06(0.5.0) 删掉原来的 MIN_COLUMN_PX = 120 下限。
 		   起因: 正文宽度是可调的(会话区两侧沟槽的宽度拖拽条 -> 局部变量 --dsh-chat-user-width,
-		   上限 920px, 存 localStorage dsh.conversation.contentWidth)。正文拉宽后"正文栏右缘 ->
-		   轨道右缘"这条空白带会缩到几十像素, 而旧下限会把文字列强撑到 120px, 列左缘被钉在
-		   "轨道右缘 - 120" 上, 直接压在正文文字上(2026-10-06 用户截图实测重叠 45px+)。
+		   上限 920px, 存 localStorage dsh.conversation.contentWidth)。正文拉宽后"轨道左缘 ->
+		   正文栏左缘"这条空白带会缩到几十像素, 而旧下限会把文字列强撑到 120px, 列右缘被钉在
+		   "轨道左缘 + 120" 上, 直接压在正文文字上(2026-10-06 用户截图实测重叠 45px+)。
 		   用户约定(2026-10-06): **列表一直在、不设最小宽度、文字截断即可**。
 		   所以列宽 = 空白带宽度, 夹在 [0, COLUMN_PX]: 空白带窄了就跟着窄, 行内文字靠
 		   textOverflow:ellipsis 截断 —— 宁可显示成一条, 也绝不越到正文上。 */
@@ -86,12 +86,12 @@ window.__ModuleLoader__.load({
 		const MARK_PITCH_PX = 10;
 		/** 内置轨道 frame 的 max-height 兜底(px), 与 ui-chat 的 CSS 一致。 */
 		const DEFAULT_MAX_HEIGHT_PX = 420;
-		/** 内置轨 frame 的右缘偏移(px): ui-chat 的 `.frame{right:12px}`。 */
-		const RAIL_RIGHT_PX = 12;
-		/** 内置轨 slot 的左右内边距(px): 内层容器查询量的是它的 content-box(`.slot{padding-inline:...}`)。 */
-		const RAIL_SLOT_PAD_PX = 32;
-		/** 内置轨被容器查询藏起来的可用宽阈值(px): ui-chat 的 `@container (width<=900px)`。 */
-		const RAIL_NARROW_WIDTH_PX = 900;
+		/** 内置轨 frame 的左缘偏移(px): DSH 0.3.0 起 ui-chat 的 `.frame{left:12px}`(右缘留给 Session 面板)。 */
+		const RAIL_LEFT_PX = 12;
+		/** 内置轨被容器查询藏起来的 slot 宽度阈值(px): 0.3.0 `.slot` 量的是左沟槽宽, `@container (width < 48px)`。 */
+		const RAIL_MIN_SLOT_PX = 48;
+		/** 主视图(`[data-conversation-variant="main"]`)更严的隐藏阈值: `@container (width < 74px)`。 */
+		const RAIL_MIN_SLOT_MAIN_PX = 74;
 		/** 内置轨 max-height 公式里的上下留白(px): `min(max(0px, band - 64px), 420px)`。 */
 		const RAIL_BAND_GAP_PX = 64;
 		/** 定位轨道 / 同步当前轮 / 跟随重量的轮询间隔(ms); 只做 getBoundingClientRect, 开销可忽略。 */
@@ -116,7 +116,7 @@ window.__ModuleLoader__.load({
 		const CARD_MAX_PAIRS = 3;
 		/** 问答预览卡的最大高度(px): 超出部分裁掉, 保证卡片不盖住正文。 */
 		const CARD_MAX_HEIGHT_PX = 260;
-		/** 小横杠尺寸与默认缩放, 与内置轨原版一致(20x2px, 右对齐, 默认 scaleX(.6))。 */
+		/** 小横杠尺寸与默认缩放, 与内置轨原版一致(20x2px, 左对齐, 默认 scaleX(.6))。 */
 		const ASK_BAR_WIDTH_PX = 20;
 		const ASK_BAR_HEIGHT_PX = 2;
 		const ASK_BAR_SCALE = 0.6;
@@ -241,58 +241,59 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * 正文栏(聊天流)的右边界。文字列只占"正文栏右侧 -> 内置轨"这段空白带,
+		 * 正文栏(聊天流)的左边界。文字列只占"内置轨左缘 -> 正文栏左缘"这段空白带,
 		 * 所以按它算宽度, 既不压正文也不浪费空间; 取不到时返回 null。
 		 *
-		 * 2026-10-06(0.5.0): `[data-chat-flow]` 不只挂在主聊天列(`ChatView.column`)上 ——
+		 * `[data-chat-flow]` 不只挂在主聊天列(`ChatView.column`)上 ——
 		 * 组内容盒(`ChatGroupSeat.content`, 同时带 `data-step-process-content`)也带这个属性,
-		 * 而组内容盒可能比主列窄。取 document 里第一个匹配会量到更小的右缘, 空白带被算大,
-		 * 文字列就顺势伸到正文上。改成**在会话滚动区内取最靠右的那个**(主列必然是最大的那个),
+		 * 且可能比主列窄。这里**在会话滚动区内取最靠左的那个**(主列必然是左缘最小的那个),
 		 * 没有再退回全文档范围。
-		 * @returns 正文栏右边界(视口坐标 px), 或 null。
+		 * @returns 正文栏左边界(视口坐标 px), 或 null。
 		 */
-		function readContentRight() {
+		function readContentLeft() {
 			const scope = document.querySelector("[data-conversation-scroll]") ?? document;
-			let right = null;
+			let left = null;
 			for (const column of scope.querySelectorAll("[data-chat-flow]")) {
 				const rect = column.getBoundingClientRect();
 				if (rect.width <= 0) continue;
-				if (right === null || rect.right > right) right = rect.right;
+				if (left === null || rect.left < left) left = rect.left;
 			}
-			return right;
+			return left;
 		}
 
 		/**
 		 * 两份轨道几何是否等价。轮询每 400ms 跑一次, 只有不等价才 setState,
 		 * 免得每拍都触发一次重渲染。
-		 * @param left - 上一次几何(可为 null)。
-		 * @param right - 本次几何(可为 null)。
+		 * @param previous - 上一次几何(可为 null)。
+		 * @param current - 本次几何(可为 null)。
 		 * @returns 是否等价。
 		 */
-		function sameRailGeometry(left, right) {
-			if (left === null || right === null) return left === right;
+		function sameRailGeometry(previous, current) {
+			if (previous === null || current === null) return previous === current;
 			return (
-				left.nav === right.nav &&
-				left.available === right.available &&
-				left.right === right.right &&
-				left.centerY === right.centerY &&
-				left.maxHeight === right.maxHeight &&
-				left.width === right.width
+				previous.nav === current.nav &&
+				previous.available === current.available &&
+				previous.left === current.left &&
+				previous.centerY === current.centerY &&
+				previous.maxHeight === current.maxHeight &&
+				previous.width === current.width
 			);
 		}
 
 		/**
-		 * 内置轨缺席时的等价几何。
+		 * 内置轨缺席时的等价几何 (DSH 0.3.0 左缘布局)。
 		 *
 		 * 会话只有 1 轮时 ui-chat 的 TurnNavigator 直接 `return null`(守卫是 `items.length < 2`),
 		 * DOM 里没有 <nav> 可量; 这里按内置轨自己的 CSS 公式在会话滚动区上算出同一块区域:
-		 *   frame{ right:12px; top: band/2; transform: translateY(-50%);
+		 *   slot{ position:sticky; left:0; width:(100% - --dsh-chat-content-width)/2 }
+		 *   frame{ left:12px; top: band/2; transform: translateY(-50%);
 		 *          max-height: min(max(0px, band - 64px), 420px) }
 		 *   band = --dsh-conversation-viewport-height - --dsh-composer-height
-		 * 它的包含块是滚动区里的 slot(sticky 在滚动区上缘, 宽 = 滚动区内容宽), 所以:
-		 *   上缘 = 滚动区上缘; 右缘 = 滚动区右缘 - 滚动条宽 - 12px(frame 自己的 right:12px)。
+		 * 它的包含块是 chat frame(左缘与会话滚动区左缘对齐), 所以:
+		 *   上缘 = 滚动区上缘; 左缘 = 滚动区左缘 + 12px(frame 自己的 left:12px)。
+		 * 可用性跟 0.3.0 的容器查询同口径: slot 宽 < 48px 隐藏; 主视图 < 74px 隐藏。
 		 * 读不到滚动区(或它没有尺寸)时返回 null —— 调用方退回"不渲染", 与旧行为一致。
-		 * @returns {{nav: null, available: boolean, right: number, centerY: number, maxHeight: number, width: number}|null}
+		 * @returns {{nav: null, available: boolean, left: number, centerY: number, maxHeight: number, width: number}|null}
 		 */
 		function readRailFallbackGeometry() {
 			const scroller = document.querySelector("[data-conversation-scroll]");
@@ -304,40 +305,45 @@ window.__ModuleLoader__.load({
 			const viewportHeight = Number.parseFloat(style.getPropertyValue("--dsh-conversation-viewport-height"));
 			const composerHeight = Number.parseFloat(style.getPropertyValue("--dsh-composer-height"));
 			const band = (Number.isFinite(viewportHeight) ? viewportHeight : rect.height) - (Number.isFinite(composerHeight) ? composerHeight : 152);
-			// 滚动区右缘减掉滚动条宽度 = 内容区(即内置轨 slot)的右缘。
-			const contentRight = rect.right - (scroller.offsetWidth - scroller.clientWidth);
-			// 内置轨 frame 自己的右缘: 它在 slot 的 padding box 上 `right:12px`(RAIL_RIGHT_PX),
-			// 所以"轨道右缘"比 contentRight 再靠左 12px —— 后面算列宽必须用这个值。
-			const railRight = contentRight - RAIL_RIGHT_PX;
-			const flowRight = readContentRight();
+			const flowLeft = readContentLeft();
+			// 内置轨 frame 自己的左缘: 在 slot 左缘上 `left:12px`(RAIL_LEFT_PX)。
+			const railLeft = rect.left + RAIL_LEFT_PX;
+			// slot 宽 = 左侧沟槽宽度。有正文栏时由正文栏左缘量出(left gutter = flowLeft - slotLeft),
+			// 读不到时按官方公式 `(chat frame 宽 - 正文宽) / 2` 推算(scrollBody 的 CSS width 即 chat frame 宽)。
+			let slotWidth = flowLeft === null ? null : flowLeft - rect.left;
+			if (slotWidth === null) {
+				const frameWidth = Number.parseFloat(style.width);
+				const contentWidth = Number.parseFloat(style.getPropertyValue("--dsh-chat-content-width"));
+				if (Number.isFinite(frameWidth) && Number.isFinite(contentWidth)) {
+					slotWidth = (frameWidth - contentWidth) / 2;
+				}
+			}
+			const mainAncestor = typeof scroller.closest === "function" ? scroller.closest('[data-conversation-variant="main"]') : null;
+			const minSlotWidth = mainAncestor !== null && mainAncestor !== undefined ? RAIL_MIN_SLOT_MAIN_PX : RAIL_MIN_SLOT_PX;
 			return {
 				nav: null,
-				// 内置轨的容器查询量的是 slot 的 content-box 宽度(slot 左右各 32px padding)。
-				available: scroller.clientWidth - 2 * RAIL_SLOT_PAD_PX > RAIL_NARROW_WIDTH_PX,
-				right: Math.round(window.innerWidth - railRight),
+				available: slotWidth !== null && slotWidth >= minSlotWidth,
+				left: Math.round(railLeft),
 				centerY: Math.round(rect.top + band / 2),
 				maxHeight: Math.min(Math.max(0, band - RAIL_BAND_GAP_PX), DEFAULT_MAX_HEIGHT_PX),
-				// 文字列宽度 = 轨道右缘 - 正文栏右缘(与内置轨在场时的同一口径), 夹在 [0, MAX] 内:
+				// 文字列宽度 = 正文栏左缘 - 轨道左缘(与内置轨在场时的同一口径), 夹在 [0, MAX] 内:
 				// 没有下限(0.5.0) —— 正文拉宽到只剩几像素空白带时, 列就窄成一条, 也不压正文。
-				// 2026-10-06(0.5.0) 修掉 0.4.0 的一处 12px 偏差: 旧式子是 `contentRight - flowRight`,
-				// 漏了 frame 的 RAIL_RIGHT_PX —— 等价几何下文字列恒定比可用空白带宽 12px, 也就是
-				// 恒定压住正文一条(真机实测 overlap 12~13px, 与正文宽度无关)。
-				width: Math.max(0, Math.min(COLUMN_PX, flowRight === null ? COLUMN_PX : Math.floor(railRight - flowRight))),
+				width: Math.max(0, Math.min(COLUMN_PX, flowLeft === null ? COLUMN_PX : Math.floor(flowLeft - railLeft))),
 			};
 		}
 
 		/**
 		 * 跟踪内置轨的位置与尺寸。轨道位置由 CSS(视口高 - 输入框高 的中点)决定, 我们不复制这套
-		 * 计算, 直接量它的矩形: 右缘偏移、垂直中心、max-height; 输入框变高/窗口缩放/侧栏开合
+		 * 计算, 直接量它的矩形: 左缘偏移、垂直中心、max-height; 输入框变高/窗口缩放/侧栏开合
 		 * 都会在下一次轮询里反映出来。内置轨缺席(会话只有 1 轮)时改用等价几何, 见
 		 * readRailFallbackGeometry —— 这一步是"单轮会话也要显示这列文字"的关键。
 		 *
 		 * 2026-10-06(0.5.0): 正文宽度可以用会话区两侧沟槽里的拖拽条实时拖动
 		 * (`--dsh-chat-user-width`), 而**拖拽不触发 window resize** —— 只靠 400ms 轮询,
-		 * 拖动过程中文字列会持续压住正文。所以额外给"会话滚动区 + 最靠右的正文栏"挂
+		 * 拖动过程中文字列会持续压住正文。所以额外给"会话滚动区 + 最靠左的正文栏"挂
 		 * ResizeObserver: 正文栏宽度一变就重量, 列宽当拍跟着变(观察目标每次 measure 重认,
 		 * 会话切换/虚拟列表重建会换元素)。
-		 * @returns {{nav: Element|null, available: boolean, right: number, centerY: number, maxHeight: number, width: number}|null}
+		 * @returns {{nav: Element|null, available: boolean, left: number, centerY: number, maxHeight: number, width: number}|null}
 		 */
 		function useRailGeometry() {
 			const [rail, setRail] = React.useState(null);
@@ -347,16 +353,16 @@ window.__ModuleLoader__.load({
 				let observer = null;
 				let watchedScroller = null;
 				let watchedColumn = null;
-				/** 取"最靠右的正文栏"(与 readContentRight 同一口径), 只用来订阅尺寸变化。 */
+				/** 取"最靠左的正文栏"(与 readContentLeft 同一口径), 只用来订阅尺寸变化。 */
 				const pickContentColumn = () => {
 					const scope = document.querySelector("[data-conversation-scroll]") ?? document;
 					let best = null;
-					let bestRight = -Infinity;
+					let bestLeft = Infinity;
 					for (const column of scope.querySelectorAll("[data-chat-flow]")) {
 						const rect = column.getBoundingClientRect();
-						if (rect.width <= 0 || rect.right <= bestRight) continue;
+						if (rect.width <= 0 || rect.left >= bestLeft) continue;
 						best = column;
-						bestRight = rect.right;
+						bestLeft = rect.left;
 					}
 					return best;
 				};
@@ -387,15 +393,15 @@ window.__ModuleLoader__.load({
 					const rect = nav.getBoundingClientRect();
 					const style = getComputedStyle(nav);
 					const maxHeight = Number.parseFloat(style.maxHeight);
-					// 文字列宽度 = 轨道右缘 - 正文栏右缘(即那条空白带), 夹在 [0, MAX] 内(0.5.0 起无下限)。
-					// 用 floor 不用 round: 宁可窄半像素, 也不让列左缘越过正文栏右缘(round 会向上取整出 1px 压字)。
-					const contentRight = readContentRight();
-					const band = contentRight === null ? COLUMN_PX : Math.floor(rect.right - contentRight);
+					// 文字列宽度 = 正文栏左缘 - 轨道左缘(即那条空白带), 夹在 [0, MAX] 内(0.5.0 起无下限)。
+					// 用 floor 不用 round: 宁可窄半像素, 也不让列右缘越过正文栏左缘(round 会向上取整出 1px 压字)。
+					const contentLeft = readContentLeft();
+					const band = contentLeft === null ? COLUMN_PX : Math.floor(contentLeft - rect.left);
 					const next = {
 						nav,
 						// display:none 即容器查询判定"太窄", 此时内置轨自己藏了, 我们也该藏。
 						available: style.display !== "none" && rect.width > 0,
-						right: Math.round(window.innerWidth - rect.right),
+						left: Math.round(rect.left),
 						centerY: Math.round(rect.top + rect.height / 2),
 						maxHeight: Number.isFinite(maxHeight) ? maxHeight : DEFAULT_MAX_HEIGHT_PX,
 						width: Math.max(0, Math.min(COLUMN_PX, band)),
@@ -1194,11 +1200,11 @@ window.__ModuleLoader__.load({
 									style: {
 										display: "flex",
 										alignItems: "center",
-										justifyContent: "flex-end",
+										justifyContent: "flex-start",
 										flex: "0 0 auto",
 										width: "100%",
 										height: `${ASK_ROW_PX}px`,
-										padding: "0 4px 0 0",
+										padding: "0 0 0 4px",
 										border: 0,
 										background: "transparent",
 										cursor: "pointer",
@@ -1212,7 +1218,7 @@ window.__ModuleLoader__.load({
 										borderRadius: "2px",
 										background: hovered ? TK.barHover : TK.bar,
 										transform: `scaleX(${hovered ? 1 : ASK_BAR_SCALE})`,
-										transformOrigin: "100% 50%",
+										transformOrigin: "0% 50%",
 										transition: "transform .14s, background-color .14s",
 									},
 								}),
@@ -1377,7 +1383,7 @@ window.__ModuleLoader__.load({
 								{
 									style: {
 										position: "absolute",
-										right: `calc(100% + 12px)`,
+										left: `calc(100% + 12px)`,
 										top: `${Math.max(0, Math.min(hover.top - 6, hostHeight - CARD_HEIGHT_PX))}px`,
 										width: "min(300px, 40vw)",
 										boxSizing: "border-box",
@@ -1431,7 +1437,7 @@ window.__ModuleLoader__.load({
 										"data-ask-card": hoveredAsk.callId,
 										style: {
 											position: "absolute",
-											right: `calc(100% + 12px)`,
+											left: `calc(100% + 12px)`,
 											top: `${Math.max(0, Math.min(hoverAsk.top - 6, hostHeight - CARD_HEIGHT_PX))}px`,
 											width: "min(300px, 40vw)",
 											maxHeight: `${CARD_MAX_HEIGHT_PX}px`,
@@ -1489,7 +1495,7 @@ window.__ModuleLoader__.load({
 					{
 						style: {
 							position: "fixed",
-							right: `${rail.right}px`,
+							left: `${rail.left}px`,
 							top: `${rail.centerY}px`,
 							transform: "translateY(-50%)",
 							width: `${rail.width}px`,
@@ -1546,18 +1552,18 @@ window.__ModuleLoader__.load({
 				),
 			);
 			// 调试句柄: 控制台 window.__TURN_LABELS__.entries() / .rail() / .fallback() / .asks()
-			//          / .revealTrace() / .geometry() / .contentRight()
+			//          / .revealTrace() / .geometry() / .contentLeft()
 			if (typeof window !== "undefined") {
 				window.__TURN_LABELS__ = {
-					version: "0.7.0",
+					version: "0.8.0",
 					entries: () => store.getSnapshot(),
 					rail: () => findRailNav(),
 					/** 内置轨缺席时用的等价几何(单轮会话); 有内置轨时返回 null, 不影响它。 */
 					fallback: () => readRailFallbackGeometry(),
-					/** 最近一次量到的轨道几何(nav/available/right/centerY/maxHeight/width)。 */
+					/** 最近一次量到的轨道几何(nav/available/left/centerY/maxHeight/width)。 */
 					geometry: () => lastRailGeometry,
-					/** 实时量的正文栏右缘(px, 视口坐标); 文字列宽度 = 轨道右缘 - 它。 */
-					contentRight: () => readContentRight(),
+					/** 实时量的正文栏左缘(px, 视口坐标); 文字列宽度 = 它 - 轨道左缘。 */
+					contentLeft: () => readContentLeft(),
 					/** 当前已加载窗口里的提问条目(轮次 + callId + 读到的问答 card)。 */
 					asks: () => findAsksInDom(),
 					/** 事件侧折出的回答条目(与 DOM 展开态无关; 0.7.0)。 */
