@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Archived sessions list",
+    "description": "Adds an Archive global panel to the left sidebar that lists archived sessions newest archive first (latest 20 with Load more), shows host-recorded archive times (older archives marked as before recording began), and supports unarchiving."
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "name": "@gavinc-cn/dsh-archived-sessions",
+  "description": "在 DSH Web GUI 左侧栏新增「归档」全局面板：按归档先后倒序列出归档会话（默认最近 20 条、可加载更多），展示宿主侧记录的归档时刻（旧归档标为早于记录开始），并支持取消归档。",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./lib/index.mjs",
+  "files": [
+    "lib",
+    "locale"
+  ],
+  "exports": {
+    ".": {
+      "default": "./lib/index.mjs"
+    },
+    "./client": {
+      "default": "./lib/client.bundle.js"
+    },
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "deepseek",
+    "archive",
+    "sessions",
+    "plugin"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gavinc-cn/dsh-plugins.git",
+    "directory": "packages/ui/dsh-archived-sessions"
+  },
+  "homepage": "https://github.com/gavinc-cn/dsh-plugins/tree/master/packages/ui/dsh-archived-sessions#readme",
+  "bugs": {
+    "url": "https://github.com/gavinc-cn/dsh-plugins/issues"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  }
+}
