@@ -113,3 +113,16 @@
     - id: dsh-session-skill-usage
       name: "@gavinc-cn/dsh-session-skill-usage"
 
+# 会话页归档按钮（2026-12-19）：会话头部标题行（agent 模式标签右侧）新增「归档」按钮，
+# 点击归档当前会话；会话仍在运行时先弹确认框，确认后停止并归档。纯浏览器组件，
+# 归档动作复用官方 uiWorkspace.archiveSession。
+- insert:
+    - id: dsh-session-archive
+      name: "@gavinc-cn/dsh-session-archive"
+
+# 归档会话列表（2026-12-19）：左侧栏新增「归档」全局面板入口，点击后在主区域按归档先后
+# 倒序列出归档会话（默认最近 20 条、可加载更多）；宿主侧监听 workspace/session-archived
+# 记录归档时刻（旧归档显示「早于记录开始」），行内提供取消归档。
+- insert:
+    - id: dsh-archived-sessions
+      name: "@gavinc-cn/dsh-archived-sessions"
