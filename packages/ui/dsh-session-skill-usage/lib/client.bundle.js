@@ -4,7 +4,8 @@
  * 目的 / 设计约束：
  *  - 只读会话事件（binding.eventSource）：tool/call（标准模式）、tool/ptc-dispatch-start
  *    （PTC 子调用）、user/message 且 source.kind=skill-invocation（用户 /name）；
- *  - 逐次流水：一次加载一行，按事件顺序排列；结果用 tool/result / tool/ptc-dispatch 回填状态；
+ *  - 逐次流水：一次加载一行，按事件流顺序（seq 升序，从旧到新）排列，不按时间列重排；
+ *    结果用 tool/result / tool/ptc-dispatch 回填状态；
  *  - 事件窗口是分页的：首次订阅时用 session.loadOlder() 把历史补全（最多 MAX_PAGES 页），
  *    期间 loading=true，视图显示「正在读取更早的会话历史…」；
  *  - 轮次取自事件本身：tool/call 带 data.turn，其余事件（PTC 子调用、用户 /name 注入）
@@ -13,7 +14,7 @@
  *  - 不改官方组件，只往官方扩展点注册一个 conversation.view 条目（排在「统计」之后）。
  *
  * 已知边界：status 为 running 表示窗口里还没有对应结果事件（可能在跑，也可能是被中断）；
- * 只加载窗口内的顺序信息，不做时间排序以外的推断。
+ * 只按事件顺序展示，不做按时间列重排；时间列带本地日期，跨天的会话不会看起来倒序。
  */
 
 window.__ModuleLoader__.load({
@@ -71,7 +72,7 @@ window.__ModuleLoader__.load({
 
     const NUM = { fontVariantNumeric: 'tabular-nums', textAlign: 'left' }
     const CELL = { fontSize: 13, color: 'var(--dsw-alias-label-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-    const GRID = { display: 'grid', gridTemplateColumns: '64px 92px minmax(140px, 1fr) 140px 76px', columnGap: 16, alignItems: 'center' }
+    const GRID = { display: 'grid', gridTemplateColumns: '64px 168px minmax(140px, 1fr) 140px 76px', columnGap: 16, alignItems: 'center' }
     const HEAD_ROW = { ...GRID, padding: '8px 0', borderBottom: '1px solid var(--dsw-alias-border-l1)' }
     const ROW = { ...GRID, padding: '9px 0', borderBottom: '1px solid var(--dsw-alias-border-l1)' }
     const STATUS_COLOR = {
@@ -173,12 +174,13 @@ window.__ModuleLoader__.load({
       return rows
     }
 
-    /** 本地 HH:MM:SS；没有时间戳时给破折号。 */
-    function formatClock(timeMs) {
+    /** 本地 YYYY-MM-DD HH:MM:SS；没有时间戳时给破折号。只用于展示，不参与排序。 */
+    function formatDateTime(timeMs) {
       if (!Number.isFinite(timeMs)) return '—'
       const date = new Date(timeMs)
       const pad = (value) => String(value).padStart(2, '0')
-      return pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds())
+      return String(date.getFullYear()).padStart(4, '0') + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+        + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds())
     }
 
     /**
@@ -314,7 +316,7 @@ window.__ModuleLoader__.load({
                 'data-skill-status': row.status,
               },
                 h('span', { role: 'cell', style: NUM }, row.turn === null ? '—' : String(row.turn)),
-                h('span', { role: 'cell', style: NUM }, formatClock(row.time)),
+                h('span', { role: 'cell', style: NUM }, formatDateTime(row.time)),
                 h('span', { role: 'cell', style: { ...CELL, color: 'var(--dsw-alias-label-primary)' } }, row.name),
                 h('span', { role: 'cell', style: CELL }, t('source.' + row.source)),
                 h('span', { role: 'cell', style: { ...CELL, color: STATUS_COLOR[row.status] } }, t('status.' + row.status))))),
@@ -340,6 +342,7 @@ window.__ModuleLoader__.load({
     exports.inject = ['locale', 'slots', 'sessions']
     exports.foldSkillUsage = foldSkillUsage
     exports.skillOf = skillOf
+    exports.formatDateTime = formatDateTime
     return module.exports
   },
 })
