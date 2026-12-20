@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session archive button",
+    "description": "Adds an Archive button to the top of the session page to archive the current session; when it still has work in progress, a confirmation dialog stops that work and archives it."
+  }
+}
